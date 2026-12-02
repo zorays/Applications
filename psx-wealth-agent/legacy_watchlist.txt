@@ -1,0 +1,16 @@
+# Legacy-inspired equity research basket. No ownership data; not purchase approval.
+# Positive targets in legacy_portfolio_goal.json; last three are research-only.
+FABL
+AGTL
+MTL
+ENGROH
+HUBC
+LCI
+PAKOXY
+GTYR
+SSGC
+OLPM
+FEM
+KTML
+REWM
+TRSM

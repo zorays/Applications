@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "goal": "Legacy-inspired Shariah-only equity accumulation",
+  "mode": "research_and_manual_approval_only",
+  "historical_weights_known": false,
+  "allocation_basis": "Proposed market-value targets, not historical share-count or dividend weights",
+  "new_equity_capital_policy": "Only positive-target legacy symbols may be considered for new purchases; keep unallocated cash when no candidate passes all gates.",
+  "target_weights_pct": {
+    "FABL": 18,
+    "AGTL": 15,
+    "MTL": 12,
+    "ENGROH": 15,
+    "HUBC": 15,
+    "LCI": 8,
+    "PAKOXY": 5,
+    "GTYR": 4,
+    "SSGC": 3,
+    "OLPM": 3,
+    "FEM": 2
+  },
+  "watch_only_pending_historical_confirmation": [
+    "KTML",
+    "REWM",
+    "TRSM"
+  ],
+  "excluded_from_new_buys": {
+    "PNSC": "Non-compliant in November 2026 screening",
+    "BRRG": "Non-compliant in November 2026 screening",
+    "KML": "Non-compliant in November 2026 screening",
+    "AKBL": "Conventional bank",
+    "AGIC": "Conventional insurance",
+    "PINL": "Conventional insurance",
+    "SPCL": "Non-compliant and PSX warning",
+    "JOVC": "PSX warning; do not buy",
+    "HGFA": "Fund conversion and current eligibility unverified",
+    "ULEVER": "Delisted; UPFL is a different issuer",
+    "GLPL": "Gillette Pakistan delisted May 2026",
+    "Kohinoor Raiwind": "Unresolved successor",
+    "Fourth/Ninth ICP mutual funds": "Unresolved current units",
+    "PICIC Commercial Bank/Chakwal Cement/DGKC/NML": "Historical trade leads only, no allocation pending confirmation"
+  },
+  "shariah_screen": {
+    "source": "https://www.psx.com.pk/psx/themes/psx/uploads/PSX-KMI-All-Share-Index-23-11-26.pdf",
+    "publication_date": "2026-11-23",
+    "accounts_period_end": "2026-06-30",
+    "refresh_before_each_purchase": true,
+    "fail_closed": true,
+    "exceptions": {
+      "HUBC": "PSX circular-debt exception; review purification and personal acceptability",
+      "SSGC": "PSX illiquid-asset/net-liquid-asset relaxation",
+      "FEM": "Last available accounts footnote"
+    }
+  },
+  "score_weights": {
+    "financial_resilience": 25,
+    "valuation": 20,
+    "mean_reversion": 20,
+    "trend_confirmation": 15,
+    "execution": 10,
+    "catalyst": 5,
+    "governance": 5
+  },
+  "implemented_technical_max": 35,
+  "full_score_required_for_buy_review": true,
+  "minimum_full_score_for_buy_review": 75,
+  "minimum_holding_review_days": 30,
+  "hard_gates": [
+    "current dated Shariah clearance",
+    "no severe exchange/issuer warning",
+    "validated fresh OHLCV",
+    "liquidity and spread",
+    "actual transaction costs and applicable taxes",
+    "structural stop",
+    "concentration",
+    "complete independently evidenced score"
+  ],
+  "risk": {
+    "maximum_planned_loss_pct_of_capital": 3,
+    "minimum_net_reward_risk": 1.618033988749895,
+    "tactical_gross_take_profit_review_pct": 7,
+    "long_term_automatic_take_profit": false,
+    "aggregate_open_risk_counts": true
+  },
+  "rebalancing": {
+    "use_new_cash_first": true,
+    "force_sell_for_weight_gap": false,
+    "rank": "largest positive allocation gap among candidates that pass existing policy and complete evidence; prioritize score as tie-breaker",
+    "cash_if_no_eligible_setup": true
+  },
+  "orders_submitted": 0
+}
