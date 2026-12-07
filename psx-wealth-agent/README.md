@@ -91,6 +91,14 @@ python agent.py --source csv --symbols-from-data-dir --data-dir data --output re
 
 The current public repo is designed for **market-only** tickers. Do not upload private household position information. API imports are not considered proven until an authenticated GitHub Action has fetched and validated enough real candles.
 
+## StockHub Securities historical market data
+
+The signed-in StockHub Terminal has a **Historical Data** inspector. On December 7, 2026, it showed 30 KSE-100 bars with trade date, open, high, low, close, volume, and daily percentage change. The table included the still-open session, so a visible latest bar may be provisional. The account inspection did not establish a CSV export, documented market-data API, or permission to automate extraction.
+
+If StockHub supplies an authorized daily export for research, stage one file per PSX symbol outside the repository. Use `SYMBOL.csv` with `date,open,high,low,close,volume`, ISO Pakistan session dates, and at least 80 finalized daily bars per symbol. Check whether the series is adjusted for corporate actions and keep each file on a consistent basis. Run the local CSV command in [Run](#run). Use the Drive inbox below only if the provider permits cloud processing and the visibility of any generated reports. Keep raw StockHub data out of the public repository, Actions caches, and artifacts unless redistribution is authorized.
+
+For unattended acquisition, obtain StockHub's documented read-only market-data endpoint, confirm allowed storage and rate limits, and use the existing authorized HTTPS CSV configuration if the feed matches its contract and GitHub processing is permitted. StockHub browser credentials and session cookies must stay in the browser. The broker feed remains inactive until an authorized input is available and validated.
+
 ## EClear OMS → Google Drive → GitHub → email integration
 
 This integration is **implemented but not activated**. The desktop EClear OMS app must provide an **authorized historical OHLCV export**. Do not screen-scrape or capture hidden login services without EClear/StockHub permission. No EClear login/password is used.
