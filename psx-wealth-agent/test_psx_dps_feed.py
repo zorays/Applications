@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from psx_dps_feed import get_bars, month_back, to_bar, read_watchlist
+from psx_dps_feed import get_bars, month_back, to_bar, read_watchlist, completed_session_date
 
 
 class ClientFake:
@@ -72,12 +72,25 @@ class AdapterTests(unittest.TestCase):
                     "TREET", "TRG", "TPLT", "DSIL", "PSO", "PPL", "MLCF",
                     "DGKC", "WASL", "WAVES", "WAVESAPP", "THCCL", "ANL",
                     "LOTCHEM", "PRL", "TPL", "GTYR", "SEARL", "PTC"}
-        self.assertTrue(expected.issubset(set(symbols)))
-        self.assertEqual(len(symbols), 40)
+        overflow = read_watchlist(str(Path(__file__).with_name("overflow_watchlist.txt")))
+        self.assertTrue(expected.issubset(set(symbols) | set(overflow)))
+        self.assertFalse(set(symbols) & set(overflow))
+        import json
+        goal = json.loads(Path(__file__).with_name("legacy_portfolio_goal.json").read_text())
+        self.assertTrue(set(goal["target_weights_pct"]).issubset(symbols))
         self.assertLessEqual(len(symbols), 40)
         # The incremental daily workflow allows up to 40*5 below its 216-request
         # ceiling; the standalone all-history probe keeps its stricter budget. 
         self.assertLessEqual(len(symbols) * 5, 216)
+
+    def test_session_cutoff(self):
+        self.assertEqual(completed_session_date(datetime(2026, 12, 7, 11, tzinfo=ZoneInfo("Asia/Karachi"))).isoformat(), "2026-12-04")
+        self.assertEqual(completed_session_date(datetime(2026, 12, 7, 18, tzinfo=ZoneInfo("Asia/Karachi"))).isoformat(), "2026-12-07")
+
+    def test_monthly_history_excludes_open_session(self):
+        now = datetime(2026, 10, 22, 11, tzinfo=ZoneInfo("Asia/Karachi"))
+        bars = get_bars(ClientFake(), "SAZEW", now)
+        self.assertEqual(bars["date"].iloc[-1].strftime("%Y-%m-%d"), "2026-10-21")
 
     def test_watchlist_empty_rejected(self):
         with TemporaryDirectory() as root:

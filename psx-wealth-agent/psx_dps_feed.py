@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -71,6 +71,17 @@ def to_bar(row: dict):
     return {"date": timestamp.strftime("%Y-%m-%d"), **values}
 
 
+def completed_session_date(now: datetime):
+    """Conservative Pakistan-time cutoff; holidays still require source validation."""
+    local = now.astimezone(PKT) if now.tzinfo else now.replace(tzinfo=PKT)
+    day = local.date()
+    if local.hour < 17:
+        day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
 def get_bars(client, symbol: str, now: datetime, months: int = 6):
     if not NAME.fullmatch(symbol):
         raise ValueError("Invalid ticker")
@@ -88,6 +99,8 @@ def get_bars(client, symbol: str, now: datetime, months: int = 6):
                 continue
             raise
         raw_rows.extend(to_bar(row) for row in month_rows)
+    cutoff = completed_session_date(now).isoformat()
+    raw_rows = [row for row in raw_rows if row["date"] <= cutoff]
     if len(raw_rows) < MIN_BARS:
         raise ValueError("Insufficient monthly candles before cleaning")
     if len(raw_rows) != len(set(r["date"] for r in raw_rows)):

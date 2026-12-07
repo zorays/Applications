@@ -1,0 +1,14 @@
+# Preserved secondary research universe; run separately, within feed limits.
+# Not included in daily active coverage.
+ECOP
+FCCL
+SPEL
+TPLT
+LOADS
+OBOY
+WASL
+WAVES
+WAVESAPP
+THCCL
+ANL
+LOTCHEM

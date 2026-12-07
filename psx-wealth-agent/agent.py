@@ -378,7 +378,9 @@ def main() -> int:
                     collection_summary = parsed
             except (ValueError, OSError):
                 pass
-    for symbol in dict.fromkeys(s.upper().strip() for s in args.symbols):
+    requested = list(dict.fromkeys(s.upper().strip() for s in args.symbols))
+    errors = {k: v for k, v in errors.items() if k in requested or k in ('FEED', 'PROVENANCE')}
+    for symbol in requested:
         try:
             if source == "unconfigured":
                 raise ValueError("No authorized feed configured; supply provider secret or --source csv")
@@ -403,6 +405,7 @@ def main() -> int:
                 # Technical research can be shown but is never a 100-point buy verdict.
                 result["buy_approved"] = False
             items.append(result)
+            errors.pop(symbol, None)
         except Exception as exc:
             # Never include provider URLs or authentication values in public CI logs.
             msg = str(exc) if source == "csv" or source == "unconfigured" else type(exc).__name__

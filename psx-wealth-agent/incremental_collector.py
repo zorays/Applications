@@ -16,11 +16,11 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from agent import MIN_BARS, normalize
-from psx_dps_feed import get_bars, read_watchlist, to_bar
+from psx_dps_feed import get_bars, read_watchlist, to_bar, completed_session_date
 
 PKT = ZoneInfo("Asia/Karachi")
 MAX_ROWS = 300
-PRIORITY = ["SAZEW", "LUCK", "SYS", "OGDC", "FFC", "MEBL", "ENGROH"]
+PRIORITY = ["FABL", "AGTL", "HUBC", "MTL", "LCI", "ENGROH", "SAZEW", "LUCK", "SYS", "OGDC", "FFC", "MEBL"]
 
 
 def daily_rows_to_bars(rows: list[dict], day: date, symbols: set[str]) -> dict[str, dict]:
@@ -90,7 +90,7 @@ def collect(client, directory: Path, watchlist: list[str], now: datetime,
     Returns a summary. A lack of history never turns into a fabricated signal.
     """
     directory.mkdir(parents=True, exist_ok=True)
-    today = now.date()
+    today = completed_session_date(now)
     cached = {symbol: read_existing(directory, symbol, today) for symbol in watchlist}
     # Independently fetched PSX reference data must NEVER be seeded from
     # data/SYMBOL.csv, which may contain previously reviewed screenshot OCR.
@@ -240,6 +240,7 @@ def collect(client, directory: Path, watchlist: list[str], now: datetime,
 
     summary = {
         "generated_at_pakistan": now.isoformat(),
+        "requested_session": today.isoformat(),
         "requested": len(watchlist),
         "completed": len(complete),
         "missing": len(watchlist) - len(complete),

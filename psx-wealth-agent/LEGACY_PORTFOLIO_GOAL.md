@@ -4,12 +4,16 @@ This is a forward-looking, Shariah-only accumulation model, not a claim about su
 
 ## Usage
 
-- `legacy_watchlist.txt` is a dedicated research list; the regular `watchlist.txt` and scheduled workflow remain unchanged to avoid displacing existing positions or exceeding the 40-symbol collector limit.
+- `legacy_watchlist.txt` is a dedicated research list; all eleven positive-target symbols are also in the scheduled 40-symbol `watchlist.txt`. Displaced research symbols remain in `overflow_watchlist.txt` for separate, budget-respecting research.
 - From this directory, run `python incremental_collector.py --watchlist legacy_watchlist.txt --months 5 --bootstrap-limit 4 --output data` or use the authorized licensed feed with `python capitalstake_feed.py --watchlist legacy_watchlist.txt --output data`. Respect the feed's request limits and incremental coverage.
 - Run `python agent.py --source csv --data-dir data --watchlist legacy_watchlist.txt --output reports` after valid histories are available. Do not use symbols-from-data-dir if limiting research to this list.
 - `legacy_portfolio_goal.json` defines target market-value weights and manual buy gates. This is a declarative plan, not an implemented automated allocator or workflow switch. Full 100-point scoring is not implemented in the existing engine; only 35 technical points are calculated. The proposed 75/100 floor is a new manual review preference, not a validated or backtested threshold.
 - For each candidate: gap PKR = target weight x post-contribution investable equity value minus current position value. Among positive gaps, review only eligible names; never buy merely because a gap exists. Use actual fees, tax, lot sizes, structural stop and existing aggregate risk in trade_policy.py. No forced allocation; retain cash if evidence is missing or the trade fails. Rebalance with new contributions rather than forced sales.
 - Keep long-term positions separate from tactical trades in private PORTFOLIO_HOLDINGS_JSON. Existing position_guard.py issues human reviews on stop breach, confirmed breakdown and tactical +7% gross; no mechanical +7% exit for long-term positions. Routine review after 30 days, with earlier review for stop breach, compliance changes or serious thesis failure. Screenshots require validation and do not trigger automatic sell alerts.
+
+## Daily output
+
+The scheduled job writes `legacy_research.json` and `legacy_research.md` alongside the technical verdict when available. These rank research candidates by coverage and technical observations, not buy approval or private portfolio gaps. The full 100-point rubric remains fail-closed; no personal balances are committed or published.
 
 ## Source and exclusions
 
