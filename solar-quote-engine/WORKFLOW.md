@@ -1,0 +1,21 @@
+# Zorays Solar quotation workflow
+
+## Native Excel delivery
+
+On the quoting Windows workstation, make a private working copy of Quote.xlsb. Import Delivery.bas in the VBA editor and assign DeliverSelectedQuote to a button on the customer-facing output sheet. In Windows set the user environment variable ZORAYS_QUOTES_FOLDER to the existing Quotes directory used by Google Drive for desktop. Restart Excel after changing the variable. Use classic Outlook with the intended sending account and its default new-message signature configured.
+
+Paste the enquiry into Parse!A1 and use the original parse button. Check the reference and recipient, select the matching system-type quotation tab, and review it. The delivery button recalculates the workbook, checks visible cells in that sheet's print area, saves the branded PDF, displays an Outlook draft, inserts the introduction ahead of its existing signature and attaches the PDF. It opens the recipient's WhatsApp Web chat with the quotation reference. WhatsApp file attachment is manual. Drive for desktop handles synchronization; local file creation alone does not confirm cloud upload.
+
+A reference and output sheet identify the exported PDF. For a changed quotation, use a new revision reference. If Outlook or WhatsApp fails after export, use the existing PDF for that delivery. Validate one internal test enquiry before client use. This module uses the interactive desktop session, the current Outlook account and Excel's original print layouts. The workbook, credentials and client records belong outside the source repository.
+
+## Adjustable scenarios
+
+scenarios.py exposes an interval-based outage model, per-line gross margin and discount, and annual cash-flow NPV. It is independent of the existing VBA formulas until connected by a host. Define essential-load and PV profiles on the same time base. Use equipment-specific operating limits and island-mode ratings. Supply pre-loss PV and an aggregate PR, or net AC PV and PR of one. A result reaching the final interval is a lower bound. Save the profile, timestep, assumptions and result with the quote revision.
+
+For nominal PKR NPV record the dated SBP series, tenor, yield, approved spread and annual net cash flows. Cash flows should distinguish avoided imports, export credits, operating costs and replacements. Quote discount and financial discount rate are separate inputs. Preserve original item-specific tax and rounding rules until their replacements are approved. The generic pricing helper applies a discount before line tax; use the workbook's authorized tax basis for each line.
+
+## Business context and live rates
+
+The proposed hosted integration should store approved Zorays Solar quoting rules and Solar Trade Hub catalog mappings in private, versioned records. Each keyword rule should name the field, affected BOQ line, rate source, priority and effective period. Keep matches visible on the internal quote review. Resolve competing matches before issue. AI can extract requests and suggest compatible catalog candidates; customer prices and totals must come from the selected offer and deterministic rules. Preserve SKU, unit, price basis, source time and approved overrides with each issued revision.
+
+The project has no automatic access to ChatGPT account history. Import only relevant, approved business examples. Keep quote records, workbook copies, customer details, API keys, supplier terms and margins out of public GitHub. Hosted catalog retrieval, cloud upload confirmation, SBP data ingestion and the private AI knowledge store are pending integrations.
