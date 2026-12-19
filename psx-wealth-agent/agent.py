@@ -16,10 +16,11 @@ DEFAULT_SYMBOLS = [
     "SAZEW", "LUCK", "SYS", "OGDC", "FFC", "MEBL", "ENGROH",
     "MARI", "MLCF", "FCCL", "DGKC", "ECOP", "SPEL",
 ]
-MIN_BARS = 80
+MIN_BARS = 30
+FULL_BARS = 80
 
 
-def normalize(raw: pd.DataFrame) -> pd.DataFrame:
+def normalize(raw: pd.DataFrame, min_bars: int = FULL_BARS) -> pd.DataFrame:
     """Validate and standardize the library's daily OHLCV frame."""
     if raw is None or raw.empty:
         raise ValueError("empty OHLCV response")
@@ -42,8 +43,8 @@ def normalize(raw: pd.DataFrame) -> pd.DataFrame:
         & (frame["low"] <= frame[["open", "close"]].min(axis=1))
         & (frame["volume"] >= 0)
     ].reset_index(drop=True)
-    if len(frame) < MIN_BARS:
-        raise ValueError(f"insufficient validated bars: {len(frame)}; need {MIN_BARS}")
+    if len(frame) < min_bars:
+        raise ValueError(f"insufficient validated bars: {len(frame)}; need {min_bars}")
     return frame
 
 
@@ -97,7 +98,7 @@ def round_or_none(value, ndigits=2):
 
 
 def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
-    df = normalize(raw)
+    df = normalize(raw, min_bars=MIN_BARS)
     today = today or date.today()
     close = df["close"]
     sma10 = close.rolling(10).mean()
@@ -118,10 +119,13 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
     deviation = 100 * (price / float(sma20.iloc[-1]) - 1)
     rsi_value = float(rsi14.iloc[-1])
     prior_rsi = float(rsi14.iloc[-2])
-    deviation50 = 100 * (price / float(sma50.iloc[-1]) - 1)
+    deviation50 = (100 * (price / float(sma50.iloc[-1]) - 1)
+                   if len(df) >= 50 else None)
     # Mean-reversion is independently observed rather than added to the
     # momentum score: buying an oversold downtrend is not automatically safe.
-    if deviation50 <= -20 and rsi_value < 30:
+    if deviation50 is None:
+        mean_reversion_state = "INSUFFICIENT_SMA50_HISTORY"
+    elif deviation50 <= -20 and rsi_value < 30:
         mean_reversion_state = "EXTREME_OVERSOLD_CAUTION"
     elif (-20 <= deviation50 <= -5 and 30 <= rsi_value <= 55
           and rsi_value > prior_rsi and price > float(close.iloc[-2])):
@@ -134,7 +138,7 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
     # Separate, preliminary mean-reversion evidence out of 20; NOT a
     # completed investment verdict and NOT independent of price momentum.
     reversion_checks = {
-        "sma50_discount_10_to_20_pct": -20 <= deviation50 <= -10,
+        "sma50_discount_10_to_20_pct": deviation50 is not None and -20 <= deviation50 <= -10,
         "rsi_recovery_from_oversold": (
             prior_rsi < 35 and 30 <= rsi_value <= 55 and rsi_value > prior_rsi
         ),
@@ -149,7 +153,8 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
         "volume_at_least_prior_20d_mean": 3,
         "close_above_sma10": 3,
     }
-    reversion_score = sum(reversion_weights[k] for k, yes in reversion_checks.items() if yes)
+    reversion_score = (sum(reversion_weights[k] for k, yes in reversion_checks.items() if yes)
+                       if deviation50 is not None else None)
 
     # Technical momentum component: exactly five observations, 3 points each.
     conditions = {
@@ -170,9 +175,9 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
         setup = "WATCH"
 
     support20 = float(df["low"].iloc[-20:].min())
-    resistance60 = float(df["high"].iloc[-60:].max())
+    resistance60 = float(df["high"].iloc[-60:].max()) if len(df) >= 60 else None
     risk = price - support20
-    reward = resistance60 - price
+    reward = resistance60 - price if resistance60 is not None else 0
     rr = reward / risk if risk > 0 and reward > 0 else None
     # A hypothetical 7%-gross-target trade uses the actual 20-session low
     # as a candidate stop. Its 25k/3% sizing and 15%-CGT assumptions are
@@ -180,6 +185,8 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
     hypothetical_trade = (evaluate_trade(price, support20)
                           if support20 > 0 and support20 < price else None)
     flags = []
+    if len(df) < FULL_BARS:
+        flags.append("limited_history_30_to_79_bars_research_only")
     if days_old < 0 or days_old > 7:
         flags.append(f"stale_or_future_data_{days_old}_calendar_days")
     if median_turnover < 3_000_000:
@@ -193,6 +200,8 @@ def analyze(symbol: str, raw: pd.DataFrame, today: date | None = None) -> dict:
     return {
         "symbol": symbol,
         "last_bar": last_date.isoformat(),
+        "validated_bar_count": len(df),
+        "history_status": "FULL" if len(df) >= FULL_BARS else "LIMITED",
         "close_pkr": round_or_none(price),
         "sma10": round_or_none(sma10.iloc[-1]),
         "sma20": round_or_none(sma20.iloc[-1]),
@@ -239,13 +248,14 @@ def render_report(items: list[dict], errors: dict[str, str], timestamp: str, cov
         f"Generated: {timestamp} (Pakistan time)",
         "",
         "**No automated trades or buy approvals.** Technical results are not the full 100-point verdict.",
+        "30–79 validated bars produce a limited research view. SMA50 and longer indicators require their actual periods.",
         "Fundamental, valuation, Shariah, spread and portfolio risk gates require separate verification.",
         "",
         "| Symbol | Close (PKR) | RSI14 | EMA10 > EMA21 | Supertrend | Technical /15 | Setup |",
         "|---|---:|---:|:---:|:---:|---:|---|",
     ]
     if coverage:
-        out += ["", f"**Data coverage:** {coverage.get('completed', '?')}/{coverage.get('requested', '?')} symbols have at least {MIN_BARS} valid historical candles.",
+        out += ["", f"**Public collector coverage:** {coverage.get('completed', '?')}/{coverage.get('requested', '?')} symbols have at least {FULL_BARS} valid historical candles.",
                 f"**Source updates:** One whole-market daily price request; up to {coverage.get('historical_bootstrap_attempts', '?')} historical backfills this run.",
                 "**Uninitialized symbols:** Awaiting gradual backfill; NOT a bearish trading signal.", ""]
     for item in items:
@@ -391,7 +401,10 @@ def main() -> int:
                 mode = provenance.get("verification")
                 result["ocr_supplemented"] = True
                 result["ocr_verification"] = mode or "manually_reviewed"
-                if mode == "auto_verified_independent_psx":
+                if mode == "stockhub_manual_provisional":
+                    result["warnings"].append("stockhub_manual_bars_need_independent_verification")
+                    result["data_source"] = "StockHub manually exported OHLCV, provisional"
+                elif mode == "auto_verified_independent_psx":
                     result["data_source"] = "OCR independently cross-checked against PSX historical OHLCV"
                     result["independently_matched_rows"] = provenance.get("independently_matched_rows", 0)
                 elif mode == "owner_trusted_eclear_manually_transcribed_provisional":

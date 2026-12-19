@@ -159,7 +159,11 @@ def assess_portfolios(report: dict, secret: str, data_dir: Path, today: str) -> 
                 outcomes.append({"owner": owner, "symbol": symbol, "verdict": "NO_FRESH_DATA",
                                  "notify": False, "reasons": ["Symbol not evaluated in public report"]})
                 continue
-            if "screenshot_derived_candles_need_independent_verification" in items_by_symbol[symbol].get("warnings", []):
+            if (items_by_symbol[symbol].get("history_status") == "LIMITED" or
+                any(w in items_by_symbol[symbol].get("warnings", []) for w in (
+                    "screenshot_derived_candles_need_independent_verification",
+                    "stockhub_manual_bars_need_independent_verification",
+                    "owner_trusted_eclear_transcription_provisional_not_complete_251_sessions"))):
                 outcomes.append({"owner": owner, "symbol": symbol,
                                  "verdict": "OCR_RESEARCH_ONLY", "notify": False,
                                  "reasons": ["Broker screenshot candles need independent exchange verification"]})

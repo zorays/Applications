@@ -93,6 +93,12 @@ jobs:
           path: psx-wealth-agent/data
           key: psx-ohlcv-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # StockHub exports are imported only after cache save. Do not cache broker data.
+      - name: Import manual StockHub OHLCV from private Drive
+        if: (github.event_name != 'push' || github.ref == 'refs/heads/master') && env.PSX_OHLCV_URL_TEMPLATE == '' && env.GDRIVE_FOLDER_ID != '' && env.GDRIVE_SERVICE_ACCOUNT_JSON != ''
+        continue-on-error: true
+        run: python stockhub_ingest.py --watchlist watchlist.txt --output data
+
       - name: Analyze combined validated price history
         id: analyze_csv
         if: (github.event_name != 'push' || github.ref == 'refs/heads/master') && env.PSX_OHLCV_URL_TEMPLATE == ''
