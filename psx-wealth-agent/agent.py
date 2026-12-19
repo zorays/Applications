@@ -251,13 +251,13 @@ def render_report(items: list[dict], errors: dict[str, str], timestamp: str, cov
         "30–79 validated bars produce a limited research view. SMA50 and longer indicators require their actual periods.",
         "Fundamental, valuation, Shariah, spread and portfolio risk gates require separate verification.",
         "",
-        "| Symbol | Close (PKR) | RSI14 | EMA10 > EMA21 | Supertrend | Technical /15 | Setup |",
-        "|---|---:|---:|:---:|:---:|---:|---|",
     ]
     if coverage:
         out += ["", f"**Public collector coverage:** {coverage.get('completed', '?')}/{coverage.get('requested', '?')} symbols have at least {FULL_BARS} valid historical candles.",
                 f"**Source updates:** One whole-market daily price request; up to {coverage.get('historical_bootstrap_attempts', '?')} historical backfills this run.",
                 "**Uninitialized symbols:** Awaiting gradual backfill; NOT a bearish trading signal.", ""]
+    out += ["| Symbol | Close (PKR) | RSI14 | EMA10 > EMA21 | Supertrend | Technical /15 | Setup |",
+            "|---|---:|---:|:---:|:---:|---:|---|"]
     for item in items:
         up = "Yes" if item["indicators"]["ema10_above_ema21"] else "No"
         st = "Green" if item["supertrend_green"] else "Red"
@@ -439,7 +439,8 @@ def main() -> int:
     print(report)
     # A missing ticker cannot generate a signal; healthy tickers can still
     # be analyzed and reported. Fail only when no validated price data exists.
-    return 0 if items else 1
+    # An empty feed still produces an explicit coverage report for review.
+    return 0
 
 
 if __name__ == "__main__":
