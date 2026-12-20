@@ -55,6 +55,12 @@ The original seven watchlist symbols passed a live GitHub-hosted end-to-end run 
 
 Use **Actions → PSX Wealth Research → Run workflow** to test manually. A code-push success means the offline tests passed, not necessarily that live data was retrieved.
 
+### StockHub authorized CSV feed (optional)
+
+The workflow can use a separately authorized StockHub market-data CSV endpoint. In **Settings → Secrets and variables → Actions**, create `STOCKHUB_OHLCV_URL_TEMPLATE` with the provider's HTTPS URL template containing `{symbol}`, and optionally `STOCKHUB_OHLCV_TOKEN` for its bearer token. The endpoint must return `date,open,high,low,close,volume` with at least 80 valid daily bars. Confirm the endpoint and authentication format with StockHub first. A normal portal username and password do not activate this integration. The manual 30-bar import remains available through the private Drive inbox.
+
+Existing `PSX_OHLCV_URL_TEMPLATE` and `PSX_OHLCV_TOKEN` take precedence when the generic URL is configured. The workflow does not use broker login credentials or place orders. Rotate any credentials previously shared in chat.
+
 ### Authorized provider configuration
 
 For an **alternate** licensed CSV provider, in **Settings → Secrets and variables → Actions**, create a repository secret named `PSX_OHLCV_URL_TEMPLATE`, containing an authorized HTTPS CSV endpoint template, e.g. `https://your-licensed-provider.example/ohlcv/{symbol}.csv`. Optionally create `PSX_OHLCV_TOKEN` for bearer authentication. The endpoint must return CSV columns `date,open,high,low,close,volume` with at least 80 validated daily bars. Replace the example URL with an actual provider you have permission to use; the project **does not include** a provider subscription or access key. Do not put secrets in source control.

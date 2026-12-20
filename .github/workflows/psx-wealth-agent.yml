@@ -25,8 +25,9 @@ jobs:
       CAPITALSTAKE_API_TOKEN: ${{ secrets.CAPITALSTAKE_API_TOKEN }}
       GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
       GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
-      PSX_OHLCV_URL_TEMPLATE: ${{ secrets.PSX_OHLCV_URL_TEMPLATE }}
-      PSX_OHLCV_TOKEN: ${{ secrets.PSX_OHLCV_TOKEN }}
+      # Prefer the existing provider configuration when both are present.
+      PSX_OHLCV_URL_TEMPLATE: ${{ secrets.PSX_OHLCV_URL_TEMPLATE || secrets.STOCKHUB_OHLCV_URL_TEMPLATE }}
+      PSX_OHLCV_TOKEN: ${{ secrets.PSX_OHLCV_URL_TEMPLATE && secrets.PSX_OHLCV_TOKEN || secrets.STOCKHUB_OHLCV_TOKEN }}
       ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
       ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
       ALERT_SMTP_APP_PASSWORD: ${{ secrets.ALERT_SMTP_APP_PASSWORD }}
