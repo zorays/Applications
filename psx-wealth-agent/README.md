@@ -55,11 +55,24 @@ The original seven watchlist symbols passed a live GitHub-hosted end-to-end run 
 
 Use **Actions → PSX Wealth Research → Run workflow** to test manually. A code-push success means the offline tests passed, not necessarily that live data was retrieved.
 
-### StockHub authorized CSV feed (optional)
+### StockHub private manual OHLCV (optional)
 
-The workflow can use a separately authorized StockHub market-data CSV endpoint. In **Settings → Secrets and variables → Actions**, create `STOCKHUB_OHLCV_URL_TEMPLATE` with the provider's HTTPS URL template containing `{symbol}`, and optionally `STOCKHUB_OHLCV_TOKEN` for its bearer token. The endpoint must return `date,open,high,low,close,volume` with at least 80 valid daily bars. Confirm the endpoint and authentication format with StockHub first. A normal portal username and password do not activate this integration. The manual 30-bar import remains available through the private Drive inbox.
+The authenticated portal exposes daily **30 Database Bars** with Trade Date, Open,
+High, Low, Close, Volume and Day %. It also shows interactive historical charts,
+but no documented CSV export or developer endpoint was verified on December 20,
+2026. The portal terms limit the license to authorized evaluation and prohibit
+unauthorized scraping and redistribution. A portal login is not permission to
+automate data acquisition or retain/redistribute a database.
 
-Existing `PSX_OHLCV_URL_TEMPLATE` and `PSX_OHLCV_TOKEN` take precedence when the generic URL is configured. The workflow does not use broker login credentials or place orders. Rotate any credentials previously shared in chat.
+Use [StockHub private manual import](STOCKHUB_PRIVATE_IMPORT.md) only after the
+provider grants export, private storage and personal analysis permission.
+The local adapter prefers 120 sessions, accepts 30 or more, and retains up to 300
+validated sessions per symbol. It produces the same OHLCV schema and local research
+reports without changing the watchlist, indicator weights or 100-point gate.
+No StockHub endpoint, session token, secret, raw data or derived research is used
+by this public repository's Actions workflow. Existing StockHub-specific URL
+and token secrets are no longer consumed; do not substitute them into the generic
+provider configuration without a separate license allowing public output.
 
 ### Authorized provider configuration
 
