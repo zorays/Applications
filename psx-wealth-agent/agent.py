@@ -307,7 +307,9 @@ def load_prices(symbol: str, source: str, data_dir: str) -> pd.DataFrame:
         if not url.startswith("https://"):
             raise ValueError("Provider URL must use HTTPS")
         headers = {}
-        token = os.getenv("PSX_OHLCV_TOKEN", "")
+        token = (os.getenv("PSX_OHLCV_TOKEN", "")
+                 if os.getenv("PSX_GENERIC_PROVIDER_CONFIGURED", "true").lower() == "true"
+                 else os.getenv("STOCKHUB_OHLCV_TOKEN", ""))
         if token:
             headers["Authorization"] = "Bearer " + token
         response = requests.get(url, headers=headers, timeout=25)
