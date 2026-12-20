@@ -25,11 +25,10 @@ jobs:
       CAPITALSTAKE_API_TOKEN: ${{ secrets.CAPITALSTAKE_API_TOKEN }}
       GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
       GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
-      # Prefer the existing provider configuration when both are present.
-      PSX_OHLCV_URL_TEMPLATE: ${{ secrets.PSX_OHLCV_URL_TEMPLATE || secrets.STOCKHUB_OHLCV_URL_TEMPLATE }}
+      # Public workflow: use only a separately authorized publishable provider.
+      # StockHub private imports never run in public Actions.
+      PSX_OHLCV_URL_TEMPLATE: ${{ secrets.PSX_OHLCV_URL_TEMPLATE }}
       PSX_OHLCV_TOKEN: ${{ secrets.PSX_OHLCV_TOKEN }}
-      STOCKHUB_OHLCV_TOKEN: ${{ secrets.STOCKHUB_OHLCV_TOKEN }}
-      PSX_GENERIC_PROVIDER_CONFIGURED: ${{ secrets.PSX_OHLCV_URL_TEMPLATE != '' }}
       ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
       ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
       ALERT_SMTP_APP_PASSWORD: ${{ secrets.ALERT_SMTP_APP_PASSWORD }}
@@ -95,12 +94,6 @@ jobs:
         with:
           path: psx-wealth-agent/data
           key: psx-ohlcv-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # StockHub exports are imported only after cache save. Do not cache broker data.
-      - name: Import manual StockHub OHLCV from private Drive
-        if: (github.event_name != 'push' || github.ref == 'refs/heads/master') && env.PSX_OHLCV_URL_TEMPLATE == '' && env.GDRIVE_FOLDER_ID != '' && env.GDRIVE_SERVICE_ACCOUNT_JSON != ''
-        continue-on-error: true
-        run: python stockhub_ingest.py --watchlist watchlist.txt --output data
 
       - name: Analyze combined validated price history
         id: analyze_csv
