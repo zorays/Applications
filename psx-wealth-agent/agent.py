@@ -405,7 +405,10 @@ def main() -> int:
                 result["ocr_verification"] = mode or "manually_reviewed"
                 if mode == "stockhub_manual_provisional":
                     result["warnings"].append("stockhub_manual_bars_need_independent_verification")
-                    result["data_source"] = "StockHub manually exported OHLCV, provisional"
+                    result["data_source"] = "StockHub authorized manual OHLCV (private research only)"
+                    result["stockhub_history_coverage"] = (
+                        "PREFERRED" if result["validated_bar_count"] >= 120 else "FALLBACK"
+                    )
                 elif mode == "auto_verified_independent_psx":
                     result["data_source"] = "OCR independently cross-checked against PSX historical OHLCV"
                     result["independently_matched_rows"] = provenance.get("independently_matched_rows", 0)
