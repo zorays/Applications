@@ -13,3 +13,7 @@
 /vision_output/
 /.venv/
 /*.log
+
+# Licensed manual market data, including bundled exports, never commit.
+*.stockhub.json
+stockhub_import_status.json
