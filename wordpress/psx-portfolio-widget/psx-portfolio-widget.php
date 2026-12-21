@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PSX Portfolio Research Widgets
  * Description: Daily PSX watchlist research, trend widgets and searchable research archive.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  */
@@ -93,7 +93,12 @@ function zpsx_validate($data) {
             return new WP_Error('invalid_score', 'Technical score does not match its calculation checks.', array('status'=>400));
         }
         $reversion_score = $row['mean_reversion_score'] ?? null;
-        if ($reversion_score !== null && (!is_int($reversion_score) || $reversion_score < 0 || $reversion_score > 20)) {
+        if ($reversion_score !== null && (!is_int($reversion_score) || $reversion_score < 0 || $reversion_score > 20 ||
+            5 * (int)$clean_reversion['sma50_discount_10_to_20_pct'] +
+            6 * (int)$clean_reversion['rsi_recovery_from_oversold'] +
+            3 * (int)$clean_reversion['up_close_vs_prior_session'] +
+            3 * (int)$clean_reversion['volume_at_least_prior_20d_mean'] +
+            3 * (int)$clean_reversion['close_above_sma10'] !== $reversion_score)) {
             return new WP_Error('invalid_score', 'Invalid mean-reversion score.', array('status'=>400));
         }
         $reversion_state = $row['mean_reversion_state'] ?? 'INSUFFICIENT_SMA50_HISTORY';
@@ -369,7 +374,7 @@ function zpsx_render_checks($row) {
     if (count($checks) < count($labels)) {
         return '<p class="zpsx-limited">Detailed calculation ticks will appear after the next research refresh.</p>';
     }
-    $html = '<details class="zpsx-checks"><summary>Calculation ticks</summary><p><strong>Momentum score</strong> · ' . (int)($row['technical_score'] ?? 0) . '/15</p><ul>';
+    $html = '<details class="zpsx-checks" open><summary>Calculation ticks</summary><p><strong>Momentum score</strong> · ' . (int)($row['technical_score'] ?? 0) . '/15</p><ul>';
     foreach ($labels as $key=>$label) {
         $passed = !empty($checks[$key]);
         $html .= '<li><span class="' . ($passed ? 'zpsx-pass' : 'zpsx-fail') . '" aria-label="' . ($passed ? 'Pass' : 'Not passed') . '">' . ($passed ? '&#10003;' : '&#10007;') . '</span> ' . esc_html($label) . ' <small>' . ($passed ? '+3' : '0') . '</small></li>';
@@ -436,7 +441,7 @@ function zpsx_render($atts = array()) {
 }
 add_shortcode('psx_research', 'zpsx_render');
 add_action('wp_enqueue_scripts', function() {
-    wp_enqueue_style('zpsx-widget', plugins_url('widget.css', __FILE__), array(), '1.1.0');
+    wp_enqueue_style('zpsx-widget', plugins_url('widget.css', __FILE__), array(), '1.1.1');
 });
 class ZPSX_Widget extends WP_Widget {
     public function __construct() { parent::__construct('zpsx_widget', 'PSX Research', array('description'=>'Latest PSX watchlist trends.')); }
