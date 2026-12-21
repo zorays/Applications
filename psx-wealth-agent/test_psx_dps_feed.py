@@ -61,8 +61,8 @@ class AdapterTests(unittest.TestCase):
     def test_watchlist_maximum_enforced(self):
         with TemporaryDirectory() as root:
             p = Path(root) / "watchlist.txt"
-            p.write_text("\n".join(f"X{n:02d}" for n in range(41)))
-            with self.assertRaisesRegex(ValueError, "more than 40"):
+            p.write_text("\n".join(f"X{n:02d}" for n in range(44)))
+            with self.assertRaisesRegex(ValueError, "more than 43"):
                 read_watchlist(str(p))
 
     def test_current_git_watchlist_includes_both_eclear_profiles(self):
@@ -78,8 +78,8 @@ class AdapterTests(unittest.TestCase):
         import json
         goal = json.loads(Path(__file__).with_name("legacy_portfolio_goal.json").read_text())
         self.assertTrue(set(goal["target_weights_pct"]).issubset(symbols))
-        self.assertLessEqual(len(symbols), 40)
-        # The incremental daily workflow allows up to 40*5 below its 216-request
+        self.assertLessEqual(len(symbols), 43)
+        # The incremental daily workflow allows up to 43*5 below its 216-request
         # ceiling; the standalone all-history probe keeps its stricter budget. 
         self.assertLessEqual(len(symbols) * 5, 216)
 
