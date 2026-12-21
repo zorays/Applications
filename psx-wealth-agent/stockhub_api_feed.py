@@ -145,12 +145,12 @@ def main():
         symbols = list(dict.fromkeys(base_symbols + extensions))
         if len(symbols) > MAX_WATCHLIST:
             raise SystemExit(f"Combined watchlist exceeds {MAX_WATCHLIST} symbols")
+        if args.merged_watchlist:
+            merged_path = Path(args.merged_watchlist)
+            merged_path.parent.mkdir(parents=True, exist_ok=True)
+            merged_path.write_text("\n".join(symbols) + "\n", encoding="utf-8")
         summary = collect(session, symbols, Path(args.output),
                           datetime.now(PKT).date())
-    if args.merged_watchlist:
-        merged_path = Path(args.merged_watchlist)
-        merged_path.parent.mkdir(parents=True, exist_ok=True)
-        merged_path.write_text("\n".join(symbols) + "\n", encoding="utf-8")
     print(f"Research universe: {len(base_symbols)} repository symbols + "
           f"{len(symbols) - len(base_symbols)} approved extensions")
     print(f"StockHub coverage {summary['completed']}/{summary['requested']}")
