@@ -44,6 +44,10 @@ def build_snapshot(reference_dir, symbols, now):
                 "rsi14": result["rsi14"], "sma20": result["sma20"],
                 "ema10": result["ema10"], "ema21": result["ema21"],
                 "history_bars": min(len(bars), 300),
+                "momentum_checks": result["indicators"],
+                "mean_reversion_checks": result["mean_reversion_checks"],
+                "mean_reversion_score": result["mean_reversion_research_component_out_of_20"],
+                "mean_reversion_state": result["mean_reversion_state"],
                 "return_5d_pct": percentage(bars["close"], 5),
                 "return_20d_pct": percentage(bars["close"], 20),
             }
