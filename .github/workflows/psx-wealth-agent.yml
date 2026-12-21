@@ -111,6 +111,17 @@ jobs:
         if: (github.event_name != 'push' || github.ref == 'refs/heads/master') && env.CAPITALSTAKE_API_TOKEN == '' && env.PSX_OHLCV_URL_TEMPLATE != ''
         run: python agent.py --source provider --watchlist watchlist.txt --output reports
 
+      - name: Validate WordPress plugin syntax
+        run: php -l ../wordpress/psx-portfolio-widget/psx-portfolio-widget.php
+
+      - name: Publish signed public PSX research to WordPress
+        if: github.event_name != 'push' && github.ref == 'refs/heads/master'
+        env:
+          ZPSX_WP_ENDPOINT: ${{ secrets.ZPSX_WP_ENDPOINT }}
+          ZPSX_INGEST_SECRET: ${{ secrets.ZPSX_INGEST_SECRET }}
+          ZPSX_PUBLIC_DATA_LICENSED: ${{ vars.ZPSX_PUBLIC_DATA_LICENSED }}
+        run: python wordpress_publish.py
+
       - name: Generate legacy opportunity research
         if: always() && steps.tests.outcome == 'success' && (github.event_name != 'push' || github.ref == 'refs/heads/master')
         run: python legacy_research.py
