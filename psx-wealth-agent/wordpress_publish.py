@@ -100,7 +100,7 @@ def main():
     parser.add_argument("--preview", action="store_true")
     args = parser.parse_args()
     now = datetime.now(PKT)
-    snapshot = build_snapshot(args.reference_dir, read_watchlist(args.watchlist), now)
+    snapshot = build_snapshot(args.reference_dir, read_watchlist(args.watchlist, max_symbols=100), now)
     if not snapshot:
         print("No fresh independent PSX histories. Existing website content retained.")
         return
