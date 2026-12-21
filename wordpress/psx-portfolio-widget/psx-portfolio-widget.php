@@ -69,8 +69,43 @@ function zpsx_validate($data) {
         if (!$bar || $bar->format('Y-m-d') !== $row['last_bar'] || $bar > $day || $bar < $day->modify('-7 days')) {
             return new WP_Error('invalid_bar', 'Stale or invalid bar.', array('status'=>400));
         }
+        $momentum_keys = array('close_above_sma20','ema10_above_ema21','supertrend_green','rsi_above_50','volume_above_prior_20d_mean');
+        $reversion_keys = array('sma50_discount_10_to_20_pct','rsi_recovery_from_oversold','up_close_vs_prior_session','volume_at_least_prior_20d_mean','close_above_sma10');
+        $momentum_checks = $row['momentum_checks'] ?? array();
+        $reversion_checks = $row['mean_reversion_checks'] ?? array();
+        if (!is_array($momentum_checks) || !is_array($reversion_checks)) {
+            return new WP_Error('invalid_checks', 'Invalid calculation checks.', array('status'=>400));
+        }
+        $clean_momentum = array(); $clean_reversion = array();
+        foreach ($momentum_keys as $key) {
+            if (isset($momentum_checks[$key]) && !is_bool($momentum_checks[$key])) {
+                return new WP_Error('invalid_checks', 'Invalid momentum check.', array('status'=>400));
+            }
+            $clean_momentum[$key] = isset($momentum_checks[$key]) ? $momentum_checks[$key] : false;
+        }
+        foreach ($reversion_keys as $key) {
+            if (isset($reversion_checks[$key]) && !is_bool($reversion_checks[$key])) {
+                return new WP_Error('invalid_checks', 'Invalid mean-reversion check.', array('status'=>400));
+            }
+            $clean_reversion[$key] = isset($reversion_checks[$key]) ? $reversion_checks[$key] : false;
+        }
+        if ($momentum_checks && 3 * count(array_filter($clean_momentum)) !== $row['technical_score']) {
+            return new WP_Error('invalid_score', 'Technical score does not match its calculation checks.', array('status'=>400));
+        }
+        $reversion_score = $row['mean_reversion_score'] ?? null;
+        if ($reversion_score !== null && (!is_int($reversion_score) || $reversion_score < 0 || $reversion_score > 20)) {
+            return new WP_Error('invalid_score', 'Invalid mean-reversion score.', array('status'=>400));
+        }
+        $reversion_state = $row['mean_reversion_state'] ?? 'INSUFFICIENT_SMA50_HISTORY';
+        $reversion_states = array('INSUFFICIENT_SMA50_HISTORY','EXTREME_OVERSOLD_CAUTION',
+            'POTENTIAL_RECOVERY_RESEARCH_ONLY','DEEP_DISCOUNT_NO_REVERSAL','NO_CONFIRMED_REVERSAL');
+        if (!is_string($reversion_state) || !in_array($reversion_state, $reversion_states, true)) {
+            return new WP_Error('invalid_state', 'Invalid mean-reversion state.', array('status'=>400));
+        }
         $clean = array('symbol'=>$row['symbol'], 'last_bar'=>$row['last_bar'],
-            'close_pkr'=>(float)$row['close_pkr'], 'setup'=>$row['setup'], 'technical_score'=>$row['technical_score']);
+            'close_pkr'=>(float)$row['close_pkr'], 'setup'=>$row['setup'], 'technical_score'=>$row['technical_score'],
+            'momentum_checks'=>$clean_momentum, 'mean_reversion_checks'=>$clean_reversion,
+            'mean_reversion_score'=>$reversion_score, 'mean_reversion_state'=>$reversion_state);
         foreach (array('rsi14','sma20','ema10','ema21','return_5d_pct','return_20d_pct') as $key) {
             $v = $row[$key] ?? null;
             if ($v !== null && (!is_numeric($v) || !is_finite((float)$v) || abs((float)$v) > 10000000 ||
@@ -316,6 +351,42 @@ add_action('rest_api_init', function() {
         'permission_callback'=>'zpsx_auth', 'callback'=>'zpsx_ingest'));
 });
 
+function zpsx_render_checks($row) {
+    $labels = array(
+        'close_above_sma20'=>'Close above 20-day SMA',
+        'ema10_above_ema21'=>'EMA10 above EMA21',
+        'supertrend_green'=>'Supertrend is green',
+        'rsi_above_50'=>'RSI14 at least 50',
+        'volume_above_prior_20d_mean'=>'Volume at least prior 20-day mean',
+    );
+    $checks = isset($row['momentum_checks']) && is_array($row['momentum_checks']) ? $row['momentum_checks'] : array();
+    $html = '<details class="zpsx-checks"><summary>Calculation ticks</summary><p><strong>Momentum score</strong> · ' . (int)($row['technical_score'] ?? 0) . '/15</p><ul>';
+    foreach ($labels as $key=>$label) {
+        $passed = !empty($checks[$key]);
+        $html .= '<li><span class="' . ($passed ? 'zpsx-pass' : 'zpsx-fail') . '" aria-label="' . ($passed ? 'Pass' : 'Not passed') . '">' . ($passed ? '&#10003;' : '&#10007;') . '</span> ' . esc_html($label) . ' <small>' . ($passed ? '+3' : '0') . '</small></li>';
+    }
+    $html .= '</ul>';
+    if (isset($row['mean_reversion_score']) && $row['mean_reversion_score'] !== null) {
+        $reversion_labels = array(
+            'sma50_discount_10_to_20_pct'=>array('Close 10–20% below 50-day SMA',5),
+            'rsi_recovery_from_oversold'=>array('RSI recovering from below 35',6),
+            'up_close_vs_prior_session'=>array('Close above prior session',3),
+            'volume_at_least_prior_20d_mean'=>array('Volume at least prior 20-day mean',3),
+            'close_above_sma10'=>array('Close above 10-day SMA',3),
+        );
+        $reversion_checks = isset($row['mean_reversion_checks']) && is_array($row['mean_reversion_checks']) ? $row['mean_reversion_checks'] : array();
+        $html .= '<p><strong>Separate mean-reversion component</strong> · ' . (int)$row['mean_reversion_score'] . '/20</p><ul>';
+        foreach ($reversion_labels as $key=>$definition) {
+            $passed = !empty($reversion_checks[$key]);
+            $html .= '<li><span class="' . ($passed ? 'zpsx-pass' : 'zpsx-fail') . '" aria-label="' . ($passed ? 'Pass' : 'Not passed') . '">' . ($passed ? '&#10003;' : '&#10007;') . '</span> ' . esc_html($definition[0]) . ' <small>' . ($passed ? '+' . (int)$definition[1] : '0') . '</small></li>';
+        }
+        $html .= '</ul>';
+    } else {
+        $html .= '<p class="zpsx-limited">Mean-reversion score unavailable: at least 50 bars are needed for the SMA50 check. Current history: ' . (int)($row['history_bars'] ?? 0) . ' bars.</p>';
+    }
+    return $html . '</details>';
+}
+
 function zpsx_label($setup) {
     $labels = array('WATCH'=>'Watch', 'B_TREND_RECOVERING'=>'Trend recovering',
         'C_DISCOUNT_STILL_FALLING'=>'Downtrend / discount', 'D_OVERHEATED'=>'Overheated');
@@ -332,24 +403,24 @@ function zpsx_render($atts = array()) {
     if (empty($data['rows'])) return '<p class="zpsx-empty">No verified daily research available yet.</p>';
     $limit = max(1,min(100,(int)$atts['limit']));
     $rows = array_slice($data['rows'], 0, $limit);
-    $html = '<section class="zpsx-wrap"><h3>PSX Watchlist Research</h3><p class="zpsx-date">Market date ' . esc_html($data['as_of']) . ' · ' . count($data['rows']) . ' symbols · Independent PSX history</p>';
+    $html = '<section class="zpsx-wrap"><h3>PSX Watchlist Research</h3><p class="zpsx-date">Market date ' . esc_html($data['as_of']) . ' · ' . count($data['rows']) . ' symbols · 30-bar StockHub history where available</p>';
     if ($atts['view'] === 'cards') {
         $html .= '<div class="zpsx-cards">';
         foreach ($rows as $r) {
             $html .= '<article class="zpsx-card"><strong>' . esc_html($r['symbol']) . '</strong><div>PKR ' . esc_html(zpsx_num($r['close_pkr'])) .
-                '</div><small>' . esc_html(zpsx_label($r['setup'])) . ' · ' . (int)$r['technical_score'] . '/15</small></article>';
+                '</div><small>' . esc_html(zpsx_label($r['setup'])) . ' · ' . (int)$r['technical_score'] . '/15</small>' . zpsx_render_checks($r) . '</article>';
         }
         $html .= '</div>';
     } else {
-        $html .= '<div class="zpsx-scroll"><table><thead><tr><th>Symbol</th><th>PKR</th><th>RSI14</th><th>5d</th><th>20d</th><th>Trend</th><th>Technical</th></tr></thead><tbody>';
+        $html .= '<div class="zpsx-scroll"><table><thead><tr><th>Symbol</th><th>PKR</th><th>RSI14</th><th>5d</th><th>20d</th><th>Trend</th><th>Technical</th><th>Calculation ticks</th></tr></thead><tbody>';
         foreach ($rows as $r) {
             $html .= '<tr><th scope="row">' . esc_html($r['symbol']) . '</th><td>' . esc_html(zpsx_num($r['close_pkr'])) .
                 '</td><td>' . esc_html(zpsx_num($r['rsi14'])) . '</td><td>' . esc_html(zpsx_num($r['return_5d_pct'],'%')) .
-                '</td><td>' . esc_html(zpsx_num($r['return_20d_pct'],'%')) . '</td><td>' . esc_html(zpsx_label($r['setup'])) . '</td><td>' . (int)$r['technical_score'] . '/15</td></tr>';
+                '</td><td>' . esc_html(zpsx_num($r['return_20d_pct'],'%')) . '</td><td>' . esc_html(zpsx_label($r['setup'])) . '</td><td>' . (int)$r['technical_score'] . '/15</td><td>' . zpsx_render_checks($r) . '</td></tr>';
         }
         $html .= '</tbody></table></div>';
     }
-    $html .= '<p class="zpsx-note">Research only. Technical scores are partial, may use limited history, and do not constitute buy approvals. Prices may lag.</p>';
+    $html .= '<details class="zpsx-method"><summary>How the calculation works</summary><p>The technical momentum component is 5 checks worth 3 points each: close above SMA20, EMA10 above EMA21, green Supertrend, RSI14 at least 50, and volume at least the previous 20-session mean.</p><p>A separate mean-reversion research component is out of 20: 5 points for a 10–20% discount to SMA50, 6 for RSI recovery from below 35, and 3 each for an up-close, volume confirmation, and close above SMA10. It is not added to the 15-point momentum component. With fewer than 50 bars, the SMA50-based component is unavailable.</p><p>This is partial technical research, not a complete 100-point investment verdict. Fundamentals, valuation, current Shariah status, spreads and portfolio exposure are not scored here. No buy is approved.</p></details><p class="zpsx-note">Research only. Technical scores are partial, may use limited history, and do not constitute buy approvals. Prices may lag.</p>';
     $archive = get_post_type_archive_link('zpsx_research');
     if ($archive) $html .= '<p><a href="' . esc_url($archive) . '">Daily research archive</a></p>';
     return $html . '</section>';
