@@ -7,7 +7,7 @@ from stockhub_api_feed import validate_payload
 
 
 def sample_payload(symbol="NML", count=30):
-    start = date(2026, 11, 10)
+    start = date(2026, 11, 22)
     bars = []
     for i in range(count):
         day = start + timedelta(days=i)
