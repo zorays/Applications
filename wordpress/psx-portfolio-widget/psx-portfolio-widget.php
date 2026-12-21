@@ -141,6 +141,11 @@ function zpsx_manage_symbol_requests_endpoint($request) {
     if (!is_array($data)) $data = $request->get_body_params();
     $symbol = isset($data['symbol']) ? strtoupper(trim(sanitize_text_field((string)$data['symbol']))) : '';
     $note = isset($data['note']) ? sanitize_textarea_field((string)$data['note']) : '';
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'unknown';
+    $limit_key = 'zpsx_rest_req_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
+    $limit_count = (int)get_transient($limit_key);
+    if ($limit_count >= 3) return new WP_Error('rate_limited','Please wait before submitting another request.',array('status'=>429));
+    set_transient($limit_key, $limit_count + 1, HOUR_IN_SECONDS);
     if (strlen($note) > 200) $note = substr($note, 0, 200);
     if (!zpsx_valid_symbol($symbol)) return new WP_Error('invalid_symbol','Enter a valid PSX ticker.',array('status'=>400));
     $latest = get_option('zpsx_latest', array());
@@ -284,12 +289,6 @@ function zpsx_submit_public_request() {
     $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
     if (!zpsx_valid_symbol($symbol)) zpsx_request_redirect('invalid');
     if (strlen($note) > 200) $note = substr($note, 0, 200);
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'unknown';
-    $key = 'zpsx_req_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
-    $count = (int)get_transient($key);
-    if ($count >= 3) zpsx_request_redirect('limited');
-    set_transient($key, $count + 1, HOUR_IN_SECONDS);
-
     $data = array('symbol'=>$symbol, 'note'=>$note);
     $request = new WP_REST_Request('POST', '/zpsx/v1/requests');
     $request->set_body_params($data);
@@ -427,7 +426,7 @@ function zpsx_render($atts = array()) {
 }
 add_shortcode('psx_research', 'zpsx_render');
 add_action('wp_enqueue_scripts', function() {
-    wp_enqueue_style('zpsx-widget', plugins_url('widget.css', __FILE__), array(), '1.0.0');
+    wp_enqueue_style('zpsx-widget', plugins_url('widget.css', __FILE__), array(), '1.1.0');
 });
 class ZPSX_Widget extends WP_Widget {
     public function __construct() { parent::__construct('zpsx_widget', 'PSX Research', array('description'=>'Latest PSX watchlist trends.')); }
