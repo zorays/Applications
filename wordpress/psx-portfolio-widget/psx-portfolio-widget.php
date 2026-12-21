@@ -139,8 +139,11 @@ function zpsx_watchlist_endpoint() {
 function zpsx_manage_symbol_requests_endpoint($request) {
     $data = $request->get_json_params();
     if (!is_array($data)) $data = $request->get_body_params();
-    $symbol = isset($data['symbol']) ? strtoupper(trim(sanitize_text_field((string)$data['symbol']))) : '';
-    $note = isset($data['note']) ? sanitize_textarea_field((string)$data['note']) : '';
+    $raw_symbol = $data['symbol'] ?? '';
+    $raw_note = $data['note'] ?? '';
+    $symbol = is_string($raw_symbol) || is_numeric($raw_symbol)
+        ? strtoupper(trim(sanitize_text_field((string)$raw_symbol))) : '';
+    $note = is_string($raw_note) ? sanitize_textarea_field($raw_note) : '';
     $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'unknown';
     $limit_key = 'zpsx_rest_req_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
     $limit_count = (int)get_transient($limit_key);
@@ -205,7 +208,11 @@ function zpsx_dashboard_action() {
                     $latest = get_option('zpsx_latest', array());
                     $current = isset($latest['rows']) && is_array($latest['rows']) ? array_column($latest['rows'], 'symbol') : array();
                     if (zpsx_valid_symbol($requested_symbol) && !in_array($requested_symbol, $current, true)
-                        && !in_array($requested_symbol, $approved, true) && count($approved) < 57) {
+                        && !in_array($requested_symbol, $approved, true)) {
+                        if (count($approved) >= 57) {
+                            $item['status'] = 'pending';
+                            continue;
+                        }
                         $approved[] = $requested_symbol;
                         update_option('zpsx_approved_symbols', array_values($approved), false);
                     }
@@ -359,6 +366,9 @@ function zpsx_render_checks($row) {
         'volume_above_prior_20d_mean'=>'Volume at least prior 20-day mean',
     );
     $checks = isset($row['momentum_checks']) && is_array($row['momentum_checks']) ? $row['momentum_checks'] : array();
+    if (count($checks) < count($labels)) {
+        return '<p class="zpsx-limited">Detailed calculation ticks will appear after the next research refresh.</p>';
+    }
     $html = '<details class="zpsx-checks"><summary>Calculation ticks</summary><p><strong>Momentum score</strong> · ' . (int)($row['technical_score'] ?? 0) . '/15</p><ul>';
     foreach ($labels as $key=>$label) {
         $passed = !empty($checks[$key]);
