@@ -121,7 +121,29 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--watchlist", default="watchlist.txt")
     parser.add_argument("--output", default="data")
+    parser.add_argument("--local-dir", help="Read owner-exported local JSON files instead of Drive")
     args = parser.parse_args()
+    if args.local_dir:
+        directory = Path(args.local_dir)
+        if not directory.is_dir():
+            parser.error("Local export directory not found")
+        today = datetime.now(PKT).date()
+        count = 0
+        for symbol in read_watchlist(args.watchlist):
+            source = directory / (symbol + SUFFIX)
+            if not source.is_file():
+                continue
+            try:
+                if source.stat().st_size > 100_000:
+                    raise ValueError("Oversized export")
+                csv_data, audit_data = unpack_export(symbol, source.read_bytes())
+                added = import_one(Path(args.output), symbol, csv_data, audit_data, today)
+                count += 1
+                print(f"{symbol}: StockHub provisional export imported, {added} new rows")
+            except Exception as exc:
+                print(symbol + ": StockHub export skipped (" + type(exc).__name__ + ")")
+        print(f"StockHub local exports imported: {count}")
+        return
     folder = os.environ.get("GDRIVE_FOLDER_ID", "").strip()
     secret = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,256}", folder) or not secret:
