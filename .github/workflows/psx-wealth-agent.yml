@@ -128,7 +128,6 @@ jobs:
         env:
           ZPSX_WP_ENDPOINT: ${{ secrets.ZPSX_WP_ENDPOINT }}
           ZPSX_INGEST_SECRET: ${{ secrets.ZPSX_INGEST_SECRET }}
-          ZPSX_PUBLIC_DATA_LICENSED: ${{ vars.ZPSX_PUBLIC_DATA_LICENSED }}
         run: python wordpress_publish.py
 
       - name: Generate legacy opportunity research
