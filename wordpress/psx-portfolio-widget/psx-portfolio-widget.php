@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PSX Portfolio Research Widgets
  * Description: Daily PSX watchlist research, trend widgets and searchable research archive.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  */
@@ -84,6 +84,205 @@ function zpsx_validate($data) {
     }
     return array('schema_version'=>1, 'as_of'=>$data['as_of'], 'generated_at'=>sanitize_text_field($data['generated_at']), 'rows'=>$rows);
 }
+
+function zpsx_valid_symbol($symbol) {
+    return is_string($symbol) && preg_match('/^[A-Z][A-Z0-9]{1,11}$/', $symbol);
+}
+function zpsx_approved_symbols() {
+    $items = get_option('zpsx_approved_symbols', array());
+    if (!is_array($items)) return array();
+    $clean = array();
+    foreach ($items as $item) {
+        $symbol = strtoupper((string)$item);
+        if (zpsx_valid_symbol($symbol) && !in_array($symbol, $clean, true)) $clean[] = $symbol;
+    }
+    return array_slice($clean, 0, 57);
+}
+function zpsx_watchlist_endpoint() {
+    return rest_ensure_response(array('status'=>'success', 'symbols'=>zpsx_approved_symbols()));
+}
+function zpsx_manage_symbol_requests_endpoint($request) {
+    $data = $request->get_json_params();
+    if (!is_array($data)) $data = $request->get_body_params();
+    $symbol = isset($data['symbol']) ? strtoupper(trim(sanitize_text_field((string)$data['symbol']))) : '';
+    $note = isset($data['note']) ? sanitize_textarea_field((string)$data['note']) : '';
+    if (strlen($note) > 200) $note = substr($note, 0, 200);
+    if (!zpsx_valid_symbol($symbol)) return new WP_Error('invalid_symbol','Enter a valid PSX ticker.',array('status'=>400));
+    $latest = get_option('zpsx_latest', array());
+    $current = isset($latest['rows']) && is_array($latest['rows']) ? array_column($latest['rows'], 'symbol') : array();
+    if (in_array($symbol, zpsx_approved_symbols(), true) || in_array($symbol, $current, true)) {
+        return rest_ensure_response(array('ok'=>true, 'status'=>'already_listed'));
+    }
+    $requests = get_option('zpsx_symbol_requests', array());
+    if (!is_array($requests)) $requests = array();
+    foreach ($requests as $item) {
+        if (is_array($item) && ($item['symbol'] ?? '') === $symbol && ($item['status'] ?? '') === 'pending') {
+            return rest_ensure_response(array('ok'=>true, 'status'=>'already_requested'));
+        }
+    }
+    if (count(array_filter($requests, function($item) { return is_array($item) && ($item['status'] ?? '') === 'pending'; })) >= 100) {
+        return new WP_Error('queue_full','The symbol request queue is full. Please try again later.',array('status'=>429));
+    }
+    $requests[] = array('id'=>wp_generate_uuid4(), 'symbol'=>$symbol, 'note'=>$note,
+        'requested_at'=>current_time('mysql', true), 'status'=>'pending');
+    update_option('zpsx_symbol_requests', array_slice($requests, -200), false);
+    return rest_ensure_response(array('ok'=>true, 'status'=>'submitted'));
+}
+add_action('rest_api_init', function() {
+    register_rest_route('zpsx/v1', '/watchlist', array('methods'=>'GET',
+        'permission_callback'=>'__return_true', 'callback'=>'zpsx_watchlist_endpoint'));
+    register_rest_route('zpsx/v1', '/requests', array('methods'=>'POST',
+        'permission_callback'=>'__return_true', 'callback'=>'zpsx_manage_symbol_requests_endpoint'));
+});
+
+add_action('admin_menu', function() {
+    add_submenu_page('edit.php?post_type=zpsx_research', 'Watchlist dashboard',
+        'Watchlist dashboard', 'manage_options', 'zpsx-dashboard', 'zpsx_render_dashboard');
+});
+function zpsx_dashboard_action() {
+    if (!current_user_can('manage_options')) wp_die('You do not have permission to manage the PSX watchlist.');
+    check_admin_referer('zpsx_manage_watchlist');
+    $operation = isset($_POST['operation']) ? sanitize_key(wp_unslash($_POST['operation'])) : '';
+    $symbol = isset($_POST['symbol']) ? strtoupper(trim(sanitize_text_field(wp_unslash($_POST['symbol'])))) : '';
+    $approved = zpsx_approved_symbols();
+    $requests = get_option('zpsx_symbol_requests', array());
+    if (!is_array($requests)) $requests = array();
+
+    if ($operation === 'add' && zpsx_valid_symbol($symbol)) {
+        $latest = get_option('zpsx_latest', array());
+        $current = isset($latest['rows']) && is_array($latest['rows']) ? array_column($latest['rows'], 'symbol') : array();
+        if (!in_array($symbol, $approved, true) && !in_array($symbol, $current, true) && count($approved) < 57) $approved[] = $symbol;
+        update_option('zpsx_approved_symbols', array_values($approved), false);
+    } elseif ($operation === 'remove' && zpsx_valid_symbol($symbol)) {
+        $approved = array_values(array_filter($approved, function($item) use ($symbol) { return $item !== $symbol; }));
+        update_option('zpsx_approved_symbols', $approved, false);
+    } elseif (in_array($operation, array('approve','reject'), true) && isset($_POST['request_id'])) {
+        $id = sanitize_text_field(wp_unslash($_POST['request_id']));
+        foreach ($requests as &$item) {
+            if (is_array($item) && ($item['id'] ?? '') === $id && ($item['status'] ?? '') === 'pending') {
+                if ($operation === 'approve') {
+                    $requested_symbol = strtoupper((string)($item['symbol'] ?? ''));
+                    $latest = get_option('zpsx_latest', array());
+                    $current = isset($latest['rows']) && is_array($latest['rows']) ? array_column($latest['rows'], 'symbol') : array();
+                    if (zpsx_valid_symbol($requested_symbol) && !in_array($requested_symbol, $current, true)
+                        && !in_array($requested_symbol, $approved, true) && count($approved) < 57) {
+                        $approved[] = $requested_symbol;
+                        update_option('zpsx_approved_symbols', array_values($approved), false);
+                    }
+                    $item['status'] = 'approved';
+                } else {
+                    $item['status'] = 'rejected';
+                }
+                break;
+            }
+        }
+        unset($item);
+        update_option('zpsx_symbol_requests', $requests, false);
+    }
+    wp_safe_redirect(add_query_arg('updated', '1', admin_url('edit.php?post_type=zpsx_research&page=zpsx-dashboard')));
+    exit;
+}
+add_action('admin_post_zpsx_dashboard_action', 'zpsx_dashboard_action');
+
+function zpsx_render_dashboard() {
+    if (!current_user_can('manage_options')) return;
+    $latest = get_option('zpsx_latest', array());
+    $current = isset($latest['rows']) && is_array($latest['rows']) ? array_column($latest['rows'], 'symbol') : array();
+    $approved = zpsx_approved_symbols();
+    $requests = get_option('zpsx_symbol_requests', array());
+    if (!is_array($requests)) $requests = array();
+    echo '<div class="wrap"><h1>PSX Watchlist Dashboard</h1>';
+    if (isset($_GET['updated'])) echo '<div class="notice notice-success is-dismissible"><p>Watchlist changes saved. Approved symbols are picked up by the next successful research run.</p></div>';
+    echo '<p>Manage approved additions and review community ticker requests. The existing core watchlist stays in GitHub. Approved additions are fetched by the next scheduled or master-branch research run.</p>';
+    echo '<h2>Manually add a symbol</h2><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    echo '<input type="hidden" name="action" value="zpsx_dashboard_action"><input type="hidden" name="operation" value="add">';
+    wp_nonce_field('zpsx_manage_watchlist');
+    echo '<label for="zpsx-symbol">PSX ticker </label><input id="zpsx-symbol" name="symbol" maxlength="12" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" placeholder="NML"> ';
+    submit_button('Add to approved watchlist', 'primary', 'submit', false);
+    echo '</form><h2>Current published symbols (' . (int)count($current) . ')</h2><p>' . esc_html(implode(', ', $current)) . '</p>';
+    echo '<h2>Approved additions (' . (int)count($approved) . ' / 57)</h2>';
+    if ($approved) {
+        echo '<ul class="zpsx-admin-symbols">';
+        foreach ($approved as $item) {
+            echo '<li><strong>' . esc_html($item) . '</strong> <form class="zpsx-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+            echo '<input type="hidden" name="action" value="zpsx_dashboard_action"><input type="hidden" name="operation" value="remove"><input type="hidden" name="symbol" value="' . esc_attr($item) . '">';
+            wp_nonce_field('zpsx_manage_watchlist');
+            submit_button('Remove addition', 'secondary small', 'submit', false);
+            echo '</form></li>';
+        }
+        echo '</ul>';
+    } else {
+        echo '<p>No dashboard additions yet.</p>';
+    }
+    echo '<h2>Symbol requests</h2><table class="widefat striped"><thead><tr><th>Symbol</th><th>Request note</th><th>Submitted (UTC)</th><th>Status / action</th></tr></thead><tbody>';
+    if (!$requests) echo '<tr><td colspan="4">No requests yet.</td></tr>';
+    foreach (array_reverse($requests) as $item) {
+        if (!is_array($item)) continue;
+        $status = (string)($item['status'] ?? 'pending');
+        echo '<tr><td><strong>' . esc_html((string)($item['symbol'] ?? '')) . '</strong></td><td>' . esc_html((string)($item['note'] ?? '')) . '</td><td>' . esc_html((string)($item['requested_at'] ?? '')) . '</td><td>' . esc_html(ucfirst($status));
+        if ($status === 'pending') {
+            foreach (array('approve'=>'Approve & add','reject'=>'Reject') as $op=>$label) {
+                echo ' <form class="zpsx-inline-form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+                echo '<input type="hidden" name="action" value="zpsx_dashboard_action"><input type="hidden" name="operation" value="' . esc_attr($op) . '"><input type="hidden" name="request_id" value="' . esc_attr((string)($item['id'] ?? '')) . '">';
+                wp_nonce_field('zpsx_manage_watchlist');
+                submit_button($label, $op === 'approve' ? 'primary small' : 'secondary small', 'submit', false);
+                echo '</form>';
+            }
+        }
+        echo '</td></tr>';
+    }
+    echo '</tbody></table><p class="description">The public request form is available with <code>[psx_symbol_request]</code>.</p></div>';
+}
+
+function zpsx_request_redirect($status) {
+    $referer = wp_get_referer();
+    $target = $referer ? remove_query_arg('zpsx_request', $referer) : home_url('/');
+    wp_safe_redirect(add_query_arg('zpsx_request', $status, $target));
+    exit;
+}
+function zpsx_submit_public_request() {
+    if (!isset($_POST['zpsx_request_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['zpsx_request_nonce'])), 'zpsx_request_symbol')) {
+        zpsx_request_redirect('error');
+    }
+    if (!empty($_POST['company'])) zpsx_request_redirect('submitted');
+    $symbol = isset($_POST['symbol']) ? strtoupper(trim(sanitize_text_field(wp_unslash($_POST['symbol'])))) : '';
+    $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
+    if (!zpsx_valid_symbol($symbol)) zpsx_request_redirect('invalid');
+    if (strlen($note) > 200) $note = substr($note, 0, 200);
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'unknown';
+    $key = 'zpsx_req_' . substr(hash_hmac('sha256', $ip, wp_salt('nonce')), 0, 32);
+    $count = (int)get_transient($key);
+    if ($count >= 3) zpsx_request_redirect('limited');
+    set_transient($key, $count + 1, HOUR_IN_SECONDS);
+
+    $data = array('symbol'=>$symbol, 'note'=>$note);
+    $request = new WP_REST_Request('POST', '/zpsx/v1/requests');
+    $request->set_body_params($data);
+    $result = zpsx_manage_symbol_requests_endpoint($request);
+    if (is_wp_error($result)) zpsx_request_redirect('error');
+    $status = $result->get_data()['status'] ?? 'submitted';
+    zpsx_request_redirect($status === 'already_listed' ? 'listed' : ($status === 'already_requested' ? 'duplicate' : 'submitted'));
+}
+add_action('admin_post_nopriv_zpsx_submit_request', 'zpsx_submit_public_request');
+add_action('admin_post_zpsx_submit_request', 'zpsx_submit_public_request');
+
+function zpsx_request_shortcode() {
+    $status = isset($_GET['zpsx_request']) ? sanitize_key(wp_unslash($_GET['zpsx_request'])) : '';
+    $messages = array('submitted'=>'Request received for admin review.', 'listed'=>'That ticker is already on the published watchlist.',
+        'duplicate'=>'A request for that ticker is already awaiting review.', 'invalid'=>'Enter a valid PSX ticker.',
+        'limited'=>'Please wait before submitting another request.', 'error'=>'The request could not be submitted. Please try again.');
+    $html = '<section class="zpsx-request"><h3>Request a PSX symbol</h3><p>An admin reviews every request before a ticker joins the research watchlist.</p>';
+    if (isset($messages[$status])) $html .= '<p class="zpsx-request-status" role="status">' . esc_html($messages[$status]) . '</p>';
+    $html .= '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    $html .= '<input type="hidden" name="action" value="zpsx_submit_request">';
+    $html .= wp_nonce_field('zpsx_request_symbol', 'zpsx_request_nonce', true, false);
+    $html .= '<label for="zpsx-request-symbol">PSX ticker</label><input id="zpsx-request-symbol" name="symbol" maxlength="12" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" placeholder="NML">';
+    $html .= '<label for="zpsx-request-note">Why should it be reviewed? (optional)</label><textarea id="zpsx-request-note" name="note" maxlength="200" rows="3"></textarea>';
+    $html .= '<div class="zpsx-honeypot" aria-hidden="true"><label>Company<input name="company" tabindex="-1" autocomplete="off"></label></div>';
+    $html .= '<button type="submit">Submit symbol request</button></form></section>';
+    return $html;
+}
+add_shortcode('psx_symbol_request', 'zpsx_request_shortcode');
 
 function zpsx_ingest($request) {
     if (strlen($request->get_body()) > 100000) return new WP_Error('too_large','Report too large.',array('status'=>413));
