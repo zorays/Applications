@@ -150,7 +150,7 @@ def main():
     if args.merged_watchlist:
         merged_path = Path(args.merged_watchlist)
         merged_path.parent.mkdir(parents=True, exist_ok=True)
-        merged_path.write_text("\\n".join(symbols) + "\\n", encoding="utf-8")
+        merged_path.write_text("\n".join(symbols) + "\n", encoding="utf-8")
     print(f"Research universe: {len(base_symbols)} repository symbols + "
           f"{len(symbols) - len(base_symbols)} approved extensions")
     print(f"StockHub coverage {summary['completed']}/{summary['requested']}")
