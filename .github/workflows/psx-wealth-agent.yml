@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   research:
+    environment: ZPSX_INGEST_SECRET
     runs-on: ubuntu-latest
     timeout-minutes: 22
     env:
