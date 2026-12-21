@@ -110,7 +110,7 @@ jobs:
         id: stockhub
         if: (github.event_name != 'push' || github.ref == 'refs/heads/master')
         continue-on-error: true
-        run: python stockhub_api_feed.py --watchlist watchlist.txt --output data/independent_psx
+        run: python stockhub_api_feed.py --watchlist watchlist.txt --output data/independent_psx --merged-watchlist data/approved_watchlist.txt
 
       - name: Analyze combined validated price history
         id: analyze_csv
@@ -129,7 +129,7 @@ jobs:
         env:
           ZPSX_WP_ENDPOINT: ${{ secrets.ZPSX_WP_ENDPOINT }}
           ZPSX_INGEST_SECRET: ${{ secrets.ZPSX_INGEST_SECRET }}
-        run: python wordpress_publish.py
+        run: python wordpress_publish.py --watchlist data/approved_watchlist.txt
 
       - name: Generate legacy opportunity research
         if: always() && steps.tests.outcome == 'success' && (github.event_name != 'push' || github.ref == 'refs/heads/master')
