@@ -43,6 +43,9 @@ class WordPressPublishTests(unittest.TestCase):
             snapshot = build_snapshot(root, ["FRESH", "STALE", "FUTURE", "MISSING"], now)
             self.assertEqual([r["symbol"] for r in snapshot["rows"]], ["FRESH"])
             self.assertIn("return_20d_pct", snapshot["rows"][0])
+            self.assertEqual(len(snapshot["rows"][0]["momentum_checks"]), 5)
+            self.assertEqual(len(snapshot["rows"][0]["mean_reversion_checks"]), 5)
+            self.assertIsNone(snapshot["rows"][0]["mean_reversion_score"])
             self.assertNotIn("warnings", snapshot["rows"][0])
             self.assertIsNone(build_snapshot(root, ["STALE"], now))
 
