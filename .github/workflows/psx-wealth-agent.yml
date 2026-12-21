@@ -158,6 +158,13 @@ jobs:
           printf '# Research execution status\n\nTests: %s\nCollector: %s\nCSV analysis: %s\nProvider analysis: %s\nStockHub OHLCV: %s\n\nNo status constitutes a buy approval.\n' "$TEST_OUTCOME" "$COLLECT_OUTCOME" "$CSV_OUTCOME" "$PROVIDER_OUTCOME" "$STOCKHUB_OUTCOME" > reports/run_status.md
           cat reports/run_status.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Package updated PSX WordPress plugin
+        if: always()
+        run: |
+          mkdir -p reports
+          cd ../wordpress
+          zip -qr ../psx-wealth-agent/reports/psx-portfolio-widget-1.1.1.zip psx-portfolio-widget
+
       - name: Upload research report without account holdings or credentials
         if: always()
         uses: actions/upload-artifact@v6
