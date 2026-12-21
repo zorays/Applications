@@ -24,6 +24,8 @@ from psx_dps_feed import read_watchlist
 
 PKT = ZoneInfo("Asia/Karachi")
 BASE_URL = "https://portal.stockhubsecurities.com/api/multi-market/ohlcv"
+APPROVED_WATCHLIST_URL = "https://zorayskhalid.com/wp-json/zpsx/v1/watchlist"
+MAX_WATCHLIST = 100
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9]{1,11}$")
 MAX_BARS = 30
 FIELDS = ["date", "open", "high", "low", "close", "volume"]
@@ -64,6 +66,32 @@ def fetch_symbol(session: requests.Session, symbol: str, today: date,
     )
     response.raise_for_status()
     return validate_payload(symbol, response.json(), today)
+
+
+def load_approved_extensions(session: requests.Session) -> list[str]:
+    """Read only admin-approved additions from the public WordPress endpoint."""
+    try:
+        response = session.get(APPROVED_WATCHLIST_URL, timeout=15.0,
+                               headers={"Accept": "application/json"})
+        response.raise_for_status()
+        payload = response.json()
+        symbols = payload.get("symbols") if isinstance(payload, dict) else None
+        if not isinstance(symbols, list):
+            raise ValueError("Unexpected approved-watchlist response")
+        result = []
+        seen = set()
+        for item in symbols:
+            symbol = str(item).upper()
+            if not SYMBOL_RE.fullmatch(symbol):
+                raise ValueError("Invalid approved ticker")
+            if symbol not in seen:
+                seen.add(symbol)
+                result.append(symbol)
+        return result
+    except (requests.RequestException, ValueError, json.JSONDecodeError) as exc:
+        print(f"Approved WordPress extensions unavailable ({type(exc).__name__}); "
+              "using the repository watchlist only")
+        return []
 
 
 def collect(session: requests.Session, symbols: list[str], directory: Path,
@@ -109,11 +137,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--watchlist", default="watchlist.txt")
     parser.add_argument("--output", default="data/independent_psx")
+    parser.add_argument("--merged-watchlist", default="data/approved_watchlist.txt")
     args = parser.parse_args()
-    symbols = read_watchlist(args.watchlist)
+    base_symbols = read_watchlist(args.watchlist)
     with requests.Session() as session:
+        extensions = load_approved_extensions(session)
+        symbols = list(dict.fromkeys(base_symbols + extensions))
+        if len(symbols) > MAX_WATCHLIST:
+            raise SystemExit(f"Combined watchlist exceeds {MAX_WATCHLIST} symbols")
         summary = collect(session, symbols, Path(args.output),
                           datetime.now(PKT).date())
+    if args.merged_watchlist:
+        merged_path = Path(args.merged_watchlist)
+        merged_path.parent.mkdir(parents=True, exist_ok=True)
+        merged_path.write_text("\\n".join(symbols) + "\\n", encoding="utf-8")
+    print(f"Research universe: {len(base_symbols)} repository symbols + "
+          f"{len(symbols) - len(base_symbols)} approved extensions")
     print(f"StockHub coverage {summary['completed']}/{summary['requested']}")
 
 
