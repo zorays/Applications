@@ -34,6 +34,7 @@ jobs:
       ALERT_SMTP_USER: ${{ secrets.ALERT_SMTP_USER }}
       ALERT_SMTP_APP_PASSWORD: ${{ secrets.ALERT_SMTP_APP_PASSWORD }}
       PORTFOLIO_HOLDINGS_JSON: ${{ secrets.PORTFOLIO_HOLDINGS_JSON }}
+      ZPSX_PUBLIC_DATA_LICENSED: 'true'
     defaults:
       run:
         working-directory: psx-wealth-agent
@@ -102,6 +103,14 @@ jobs:
         continue-on-error: true
         run: python stockhub_ingest.py --watchlist watchlist.txt --output data
 
+      # User-confirmed StockHub redistribution permission covers public research renders.
+      # The feed is read-only and has no login cookies, tokens or trading requests.
+      - name: Fetch StockHub database OHLCV (30 bars, per ticker)
+        id: stockhub
+        if: (github.event_name != 'push' || github.ref == 'refs/heads/master')
+        continue-on-error: true
+        run: python stockhub_api_feed.py --watchlist watchlist.txt --output data/independent_psx
+
       - name: Analyze combined validated price history
         id: analyze_csv
         if: (github.event_name != 'push' || github.ref == 'refs/heads/master') && env.PSX_OHLCV_URL_TEMPLATE == ''
@@ -143,9 +152,10 @@ jobs:
           COLLECT_OUTCOME: ${{ steps.collect.outcome }}
           CSV_OUTCOME: ${{ steps.analyze_csv.outcome }}
           PROVIDER_OUTCOME: ${{ steps.analyze_provider.outcome }}
+          STOCKHUB_OUTCOME: ${{ steps.stockhub.outcome }}
         run: |
           mkdir -p reports
-          printf '# Research execution status\n\nTests: %s\nCollector: %s\nCSV analysis: %s\nProvider analysis: %s\n\nNo status constitutes a buy approval.\n' "$TEST_OUTCOME" "$COLLECT_OUTCOME" "$CSV_OUTCOME" "$PROVIDER_OUTCOME" > reports/run_status.md
+          printf '# Research execution status\n\nTests: %s\nCollector: %s\nCSV analysis: %s\nProvider analysis: %s\n\nNo status constitutes a buy approval.\n' "$TEST_OUTCOME" "$COLLECT_OUTCOME" "$CSV_OUTCOME" "$PROVIDER_OUTCOME" "$STOCKHUB_OUTCOME" > reports/run_status.md
           cat reports/run_status.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload research report without account holdings or credentials
