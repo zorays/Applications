@@ -1,9 +1,10 @@
 from datetime import date, timedelta
 import unittest
+from unittest.mock import Mock
 
 import pandas as pd
 
-from stockhub_api_feed import validate_payload
+from stockhub_api_feed import load_approved_extensions, validate_payload
 
 
 def sample_payload(symbol="NML", count=30):
@@ -45,6 +46,15 @@ class StockHubAPIFeedTests(unittest.TestCase):
         payload["bars"][-1]["trade_date"] = "2027-01-01"
         with self.assertRaises(ValueError):
             validate_payload("NML", payload, date(2026, 12, 21))
+
+    def test_loads_deduplicated_approved_extensions(self):
+        response = Mock()
+        response.json.return_value = {"status": "success", "symbols": ["NML", "NPL", "NML"]}
+        response.raise_for_status.return_value = None
+        session = Mock()
+        session.get.return_value = response
+        self.assertEqual(load_approved_extensions(session), ["NML", "NPL"])
+        session.get.assert_called_once()
 
 
 if __name__ == "__main__":
