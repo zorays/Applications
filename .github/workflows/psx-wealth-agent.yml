@@ -124,7 +124,7 @@ jobs:
         run: php -l ../wordpress/psx-portfolio-widget/psx-portfolio-widget.php
 
       - name: Publish signed public PSX research to WordPress
-        if: github.event_name != 'push' && github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/master'
         env:
           ZPSX_WP_ENDPOINT: ${{ secrets.ZPSX_WP_ENDPOINT }}
           ZPSX_INGEST_SECRET: ${{ secrets.ZPSX_INGEST_SECRET }}
