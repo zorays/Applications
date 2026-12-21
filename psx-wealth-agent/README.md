@@ -58,11 +58,13 @@ The original seven watchlist symbols passed a live GitHub-hosted end-to-end run 
 
 Use **Actions → PSX Wealth Research → Run workflow** to test manually. A code-push success means the offline tests passed, not necessarily that live data was retrieved.
 
-### StockHub authorized CSV feed (optional)
+### StockHub database OHLCV research feed
 
-The workflow can use a separately authorized StockHub market-data CSV endpoint. In **Settings → Secrets and variables → Actions**, create `STOCKHUB_OHLCV_URL_TEMPLATE` with the provider's HTTPS URL template containing `{symbol}`, and optionally `STOCKHUB_OHLCV_TOKEN` for its bearer token. The endpoint must return `date,open,high,low,close,volume` with at least 80 valid daily bars. Confirm the endpoint and authentication format with StockHub first. A normal portal username and password do not activate this integration. The manual 30-bar import remains available through the private Drive inbox.
+The scheduled workflow now fetches StockHub's read-only `/api/multi-market/ohlcv` route for each watchlist ticker, requesting the same **30 recent database OHLCV bars** shown in the portal. It validates the symbol, dates, OHLC ranges, volume and freshness before writing to `data/independent_psx`, which feeds the signed WordPress research render. If one ticker request fails, its previous validated file is retained and the other tickers continue. A total outage is reported in the workflow step and the site's last published render is left intact.
 
-Existing `PSX_OHLCV_URL_TEMPLATE` and `PSX_OHLCV_TOKEN` take precedence when the generic URL is configured. The workflow does not use broker login credentials or place orders. Rotate any credentials previously shared in chat.
+The feed does not use StockHub login credentials, browser cookies, hidden session tokens or any trading functionality. The owner has confirmed that StockHub granted express redistribution rights for research and cross-platform affiliate marketing. Source attribution and the broker's permitted scope should remain in line with that authorization. The repo is public, so review that the provider's permission explicitly covers public availability of these derived research outputs.
+
+The report can use 30 StockHub bars even when 80 or 120 bars are unavailable. This produces short-history research fields only and does not restore the missing full-history coverage or establish the unverified parts of the 100-point framework.
 
 ### Authorized provider configuration
 
