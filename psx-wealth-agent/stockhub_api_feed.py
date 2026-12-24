@@ -133,26 +133,39 @@ def collect(session: requests.Session, symbols: list[str], directory: Path,
     return summary
 
 
+def merge_research_watchlists(base: list[str], legacy: list[str], extensions: list[str]) -> tuple[list[str], list[str]]:
+    """Reserve capacity for repository research without deleting approved additions."""
+    required = list(dict.fromkeys(base + legacy))
+    if len(required) > MAX_WATCHLIST:
+        raise ValueError("Repository research watchlists exceed StockHub request ceiling")
+    combined = list(dict.fromkeys(required + extensions))
+    return combined[:MAX_WATCHLIST], combined[MAX_WATCHLIST:]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--watchlist", default="watchlist.txt")
+    parser.add_argument("--legacy-watchlist", default=str(Path(__file__).with_name("legacy_watchlist.txt")))
     parser.add_argument("--output", default="data/independent_psx")
     parser.add_argument("--merged-watchlist", default="data/approved_watchlist.txt")
     args = parser.parse_args()
     base_symbols = read_watchlist(args.watchlist)
+    legacy_symbols = read_watchlist(args.legacy_watchlist)
     with requests.Session() as session:
         extensions = load_approved_extensions(session)
-        symbols = list(dict.fromkeys(base_symbols + extensions))
-        if len(symbols) > MAX_WATCHLIST:
-            raise SystemExit(f"Combined watchlist exceeds {MAX_WATCHLIST} symbols")
+        symbols, deferred = merge_research_watchlists(base_symbols, legacy_symbols, extensions)
+        if deferred:
+            print(f"StockHub request ceiling reached; {len(deferred)} approved dashboard additions deferred (not deleted): " + ", ".join(deferred))
         if args.merged_watchlist:
             merged_path = Path(args.merged_watchlist)
             merged_path.parent.mkdir(parents=True, exist_ok=True)
             merged_path.write_text("\n".join(symbols) + "\n", encoding="utf-8")
         summary = collect(session, symbols, Path(args.output),
                           datetime.now(PKT).date())
-    print(f"Research universe: {len(base_symbols)} repository symbols + "
-          f"{len(symbols) - len(base_symbols)} approved extensions")
+    legacy_added = len(set(legacy_symbols) - set(base_symbols))
+    print(f"Research universe: {len(base_symbols)} core symbols + "
+          f"{legacy_added} legacy watch-only additions + "
+          f"{len(symbols) - len(base_symbols) - legacy_added} approved dashboard extensions")
     print(f"StockHub coverage {summary['completed']}/{summary['requested']}")
 
 
