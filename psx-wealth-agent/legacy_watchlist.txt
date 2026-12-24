@@ -1,5 +1,5 @@
-# Legacy-inspired equity research basket. No ownership data; not purchase approval.
-# Positive targets in legacy_portfolio_goal.json; last three are research-only.
+# Legacy research universe: positive targets followed by historically unconfirmed watch-only names.
+# Research only; allocations and purchase eligibility are defined in legacy_portfolio_goal.json.
 FABL
 AGTL
 MTL
@@ -11,6 +11,7 @@ GTYR
 SSGC
 OLPM
 FEM
+# Watch-only: zero target; historical confirmation pending.
 KTML
 REWM
 TRSM
