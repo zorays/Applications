@@ -1,6 +1,7 @@
-# PSX Wealth Research: active daily universe (maximum 40).
+# PSX Wealth Research: active daily core universe (maximum 43).
 # Research interest only; no ownership or buy approvals.
 # Legacy positive targets first; remaining slots for other research.
+# legacy_watchlist.txt is also merged into daily StockHub signals (KTML, REWM, TRSM watch-only).
 FABL
 AGTL
 MTL
