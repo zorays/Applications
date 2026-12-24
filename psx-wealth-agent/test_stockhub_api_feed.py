@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pandas as pd
 
-from stockhub_api_feed import load_approved_extensions, validate_payload
+from stockhub_api_feed import load_approved_extensions, validate_payload, merge_research_watchlists
 
 
 def sample_payload(symbol="NML", count=30):
@@ -46,6 +46,32 @@ class StockHubAPIFeedTests(unittest.TestCase):
         payload["bars"][-1]["trade_date"] = "2027-01-01"
         with self.assertRaises(ValueError):
             validate_payload("NML", payload, date(2026, 12, 21))
+
+    def test_legacy_watchlist_merges_with_core_without_duplicate_or_overflow(self):
+        from pathlib import Path
+        import json
+        from psx_dps_feed import read_watchlist
+        root = Path(__file__).parent
+        core = read_watchlist(str(root / "watchlist.txt"))
+        legacy = read_watchlist(str(root / "legacy_watchlist.txt"))
+        goal = json.loads((root / "legacy_portfolio_goal.json").read_text())
+        self.assertEqual(set(legacy), set(goal["target_weights_pct"]) | set(goal["watch_only_pending_historical_confirmation"]))
+        self.assertEqual(len(core), 43)
+        merged, deferred = merge_research_watchlists(core, legacy, ["NML", "KTML", "XYZ"])
+        self.assertEqual(len(merged), 47)
+        self.assertEqual(deferred, [])
+        self.assertEqual(merged[:43], core)
+        self.assertTrue({"KTML", "REWM", "TRSM"}.issubset(merged))
+        self.assertFalse(set(goal["excluded_from_new_buys"]) & set(legacy))
+
+    def test_combined_ceiling_prioritizes_repository_and_defers_dashboard(self):
+        base = [f"B{i:02d}" for i in range(43)]
+        legacy = ["KTML", "REWM", "TRSM"]
+        extensions = [f"X{i:02d}" for i in range(57)]
+        merged, deferred = merge_research_watchlists(base, legacy, extensions)
+        self.assertEqual(len(merged), 100)
+        self.assertEqual(merged[:46], base + legacy)
+        self.assertEqual(deferred, extensions[-3:])
 
     def test_loads_deduplicated_approved_extensions(self):
         response = Mock()
